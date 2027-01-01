@@ -99,7 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build && pnpm run test:e2e
+      - run: pnpm run build
+      - name: Run Playwright E2E
+        # GitHub Actions containers run as root with a non-root /github/home; Firefox requires HOME=/root
+        env:
+          HOME: /root
+        run: pnpm run test:e2e
 ```
 
 To use a private `browserbox-full` image on your main repository while letting external fork PRs fall back to the public `browserbox` base image, add a lightweight `resolve-runner` job that selects the image based on `${{ secrets.GHCR_READ_TOKEN != '' }}` and pass `${{ secrets.GHCR_READ_TOKEN || github.token }}` to `container.credentials.password`.

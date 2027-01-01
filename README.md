@@ -99,7 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run build && pnpm run test:e2e
+      - run: pnpm run build
+      - name: Run Playwright E2E
+        # GitHub Actions 容器以 root 运行但挂载非 root 属主的 /github/home，Firefox 需显式指定 HOME=/root
+        env:
+          HOME: /root
+        run: pnpm run test:e2e
 ```
 
 如需在主仓库使用私有 `browserbox-full`、同时让外部 Fork PR 自动降级至公开 `browserbox`，可前置一个轻量 `resolve-runner` Job，依据 `${{ secrets.GHCR_READ_TOKEN != '' }}` 动态输出目标镜像名并在 `container.credentials` 中传入 `${{ secrets.GHCR_READ_TOKEN || github.token }}`。

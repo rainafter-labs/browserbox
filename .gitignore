@@ -1,0 +1,13 @@
+# 本地专有字体包与非通用采集脚本严禁提交
+.local/
+*.ttc
+*.ttf
+*.otf
+*.woff
+*.woff2
+
+# 系统与缓存文件
+.DS_Store
+node_modules/
+dist/
+test-results/

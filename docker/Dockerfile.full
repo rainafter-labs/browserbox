@@ -1,0 +1,14 @@
+# syntax=docker/dockerfile:1
+ARG BASE_IMAGE=ghcr.io/rainafter-labs/browserbox:v1.66.1-noble
+
+FROM ${BASE_IMAGE}
+
+LABEL org.opencontainers.image.description="BrowserBox private overlay with local Windows/macOS proprietary CJK & UI fonts (DO NOT publish publicly)"
+
+USER root
+
+# 将本地合法采集的专有字体目录（严格由 .gitignore 排除）叠加至系统字体路径
+COPY .local/fonts/ /usr/local/share/fonts/proprietary/
+
+RUN find /usr/local/share/fonts/proprietary -type f \( -iname '*.ttf' -o -iname '*.ttc' -o -iname '*.otf' \) -exec chmod 0644 {} + \
+  && fc-cache -fv

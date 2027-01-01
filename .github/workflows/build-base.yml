@@ -1,0 +1,103 @@
+name: Build & Publish Base Image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "version.env"
+      - "docker/**"
+      - ".github/workflows/build-base.yml"
+  workflow_dispatch:
+    inputs:
+      playwright_version:
+        description: "覆盖 Playwright 版本号（留空则读取 version.env）"
+        required: false
+        type: string
+      pnpm_version:
+        description: "覆盖 pnpm 版本号（留空则读取 version.env）"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-base-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    name: Build, verify & push browserbox base
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve build versions
+        id: vars
+        run: |
+          set -euo pipefail
+          source version.env
+          PW_VER="${{ inputs.playwright_version }}"
+          PNPM_VER="${{ inputs.pnpm_version }}"
+          PW_VER="${PW_VER:-$PLAYWRIGHT_VERSION}"
+          PNPM_VER="${PNPM_VER:-$PNPM_VERSION}"
+          echo "playwright_version=${PW_VER}" >> "$GITHUB_OUTPUT"
+          echo "pnpm_version=${PNPM_VER}" >> "$GITHUB_OUTPUT"
+          echo "image_ref=${IMAGE_REGISTRY}/${BASE_IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${PW_VER}-noble" >> "$GITHUB_OUTPUT"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # 先构建 amd64 并加载到本地 Docker 守护进程，执行三内核与字体自证通过后再推多架构至 GHCR
+      - name: Build amd64 image for self-verification
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.base
+          platforms: linux/amd64
+          load: true
+          tags: local/browserbox-verify:test
+          build-args: |
+            PLAYWRIGHT_VERSION=${{ steps.vars.outputs.playwright_version }}
+            PNPM_VERSION=${{ steps.vars.outputs.pnpm_version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Self-verify fonts and Chromium/Firefox/WebKit inside image
+        run: |
+          set -euo pipefail
+          docker run --rm --init --ipc=host \
+            -v "$PWD:/work:ro" \
+            local/browserbox-verify:test \
+            bash -lc 'npm --prefix /tmp/pw-verify install --no-save "playwright@${PLAYWRIGHT_VERSION}" >/dev/null && PW_PACKAGE_DIR=/tmp/pw-verify/package.json node /work/scripts/verify-image.mjs'
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & push multi-arch base image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.base
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ steps.vars.outputs.image_ref }}:${{ steps.vars.outputs.tag }}
+            ${{ steps.vars.outputs.image_ref }}:latest
+          build-args: |
+            PLAYWRIGHT_VERSION=${{ steps.vars.outputs.playwright_version }}
+            PNPM_VERSION=${{ steps.vars.outputs.pnpm_version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

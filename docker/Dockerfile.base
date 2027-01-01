@@ -1,0 +1,63 @@
+# syntax=docker/dockerfile:1
+ARG PLAYWRIGHT_VERSION=1.66.1
+ARG PNPM_VERSION=11.7.0
+
+FROM mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble
+
+ARG PLAYWRIGHT_VERSION
+ARG PNPM_VERSION
+
+USER root
+
+# 安装完整开源中/日/韩（黑体/宋体/楷体/全字重思源）、西文度量等价字体、等宽代码字体、Emoji 与中文 locale
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    fontconfig \
+    gosu \
+    jq \
+    language-pack-zh-hans \
+    locales \
+    fonts-arphic-ukai \
+    fonts-arphic-uming \
+    fonts-crosextra-caladea \
+    fonts-crosextra-carlito \
+    fonts-dejavu-core \
+    fonts-firacode \
+    fonts-inter \
+    fonts-jetbrains-mono \
+    fonts-liberation \
+    fonts-noto-cjk \
+    fonts-noto-cjk-extra \
+    fonts-noto-color-emoji \
+    fonts-roboto \
+    fonts-wqy-microhei \
+    fonts-wqy-zenhei \
+  && locale-gen zh_CN.UTF-8 en_US.UTF-8 \
+  && rm -rf /var/lib/apt/lists/*
+
+# 预装锁定版本 pnpm（免运行时 corepack 联网拉取），并补齐全局可调用的 playwright-core/playwright 路径信息
+RUN npm install -g "pnpm@${PNPM_VERSION}" \
+  && npm cache clean --force
+
+# 安装通用中文优先 Fontconfig 别名与 Windows/macOS/Linux 三套可切换 Profile
+COPY docker/fontconfig/64-cjk-base.conf /etc/fonts/conf.d/64-cjk-base.conf
+COPY docker/fontconfig/profile-*.conf /etc/browserbox/fontconfig/
+COPY docker/entrypoint.sh /usr/local/bin/browserbox-entrypoint
+RUN chmod +x /usr/local/bin/browserbox-entrypoint \
+  && fc-cache -fv
+
+LABEL org.opencontainers.image.source="https://github.com/rainafter-labs/browserbox" \
+      org.opencontainers.image.description="BrowserBox: multi-engine Playwright Docker runner (Chromium/Firefox/WebKit) with full CJK/Latin/Mono/Emoji fonts for frontend CI and AI agents" \
+      org.opencontainers.image.licenses="MIT"
+
+ENV LANG=zh_CN.UTF-8 \
+    LC_ALL=zh_CN.UTF-8 \
+    PW_ENABLE_WEBKIT=1 \
+    PLAYWRIGHT_VERSION=${PLAYWRIGHT_VERSION} \
+    FONT_PROFILE=default
+
+WORKDIR /work
+
+ENTRYPOINT ["/usr/local/bin/browserbox-entrypoint"]
+CMD ["bash"]

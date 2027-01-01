@@ -73,6 +73,7 @@ exec docker run --rm --init --ipc=host \
   -e "HOST_GID=$(id -g)" \
   -e "FONT_PROFILE=${PROFILE}" \
   -e "PW_ENABLE_WEBKIT=${PW_ENABLE_WEBKIT:-1}" \
+  -e "pnpm_config_verify_deps_before_run=false" \
   -e "CI=${CI:-}" \
   -v "${WORKDIR}:/work" \
   -w /work \

@@ -12,7 +12,8 @@
   - 等宽代码字体与彩色 Emoji（`fonts-jetbrains-mono`、`fonts-firacode`、`fonts-noto-color-emoji`）；
   - `zh_CN.UTF-8` locale 与中文优先 Fontconfig 映射（[64-cjk-base.conf](docker/fontconfig/64-cjk-base.conf)）。
 - **私有专有字体扩展层（`full` 镜像，禁止公开发布）**：
-  - 如需在本地或私有 GHCR 镜像中叠加合法拥有的 Windows / macOS 专有字体（微软雅黑、Microsoft YaHei UI、宋体、楷体、黑体、仿宋、苹方、SF Pro、Songti SC 等），将字体放入本地 `.local/fonts/`（已被 `.gitignore` 严格忽略），执行 `./scripts/build.sh full` 即可生成私有镜像；
+  - 如需在本地或私有 GHCR 镜像中叠加合法拥有的 Windows / macOS 专有字体（微软雅黑、Microsoft YaHei UI、宋体、楷体、黑体、仿宋、等线、冬青黑体、Songti SC、Heiti SC、SF 等），将标准 TrueType/OpenType 字体放入本地 `.local/fonts/`（已被 `.gitignore` 严格忽略），执行 `./scripts/build.sh full` 即可生成私有镜像；
+    > 注：macOS 15/26 系统内置的 `PingFangUI.ttc` 采用 Apple 私有 `hvgl` 轮廓表，Linux FreeType 暂不解析；若放入标准 TrueType 版 `PingFang.ttc` 会自动优先命中，否则 `PingFang SC` 自动平滑命中 macOS 原生 `Hiragino Sans GB`（冬青黑体简体中文）。
   - 支持通过环境变量 `FONT_PROFILE=default|windows|macos|linux` 切换系统默认字体解析策略，在单一容器内复现不同操作系统的默认字体度量。
 - **开箱即用的 Agent / 开发者封装**：
   - [scripts/browserbox.sh](scripts/browserbox.sh)（可软链为全局 `browserbox` 命令）自动注入 `--init --ipc=host`、`PW_ENABLE_WEBKIT=1` 并通过 `gosu` 映射宿主机 UID/GID，避免在工作区留下 `root` 属主产物。
